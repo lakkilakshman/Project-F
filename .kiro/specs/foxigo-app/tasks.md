@@ -1,0 +1,347 @@
+# Implementation Plan: Foxigo App
+
+## Overview
+
+Full React Native (Expo) implementation of the Foxigo peer-to-peer parcel coordination app. Tasks are sequenced from project scaffolding through Firebase integration, navigation, state management, screens, services, real-time features, Cloud Functions, and tests. Each task builds on the previous and ends with all code wired together.
+
+## Tasks
+
+- [x] 1. Project scaffolding and configuration
+  - Initialise Expo managed workflow project with TypeScript template
+  - Configure `app.json` with bundle IDs, permissions (camera, notifications, location), and Expo plugins
+  - Install core dependencies: `react-navigation`, `zustand`, `firebase`, `expo-camera`, `expo-image-picker`, `expo-notifications`, `expo-location`, `react-native-phone-number-input`, `fast-check`, `@testing-library/react-native`
+  - Create folder structure: `src/{screens,components,navigation,stores,services,hooks,theme,utils,types}`
+  - _Requirements: 17.1_
+
+- [x] 2. Theme and global types
+  - Create `src/theme/index.ts` exporting colours (`primary: #FF6B00`, `background: #0D0D0D`), typography scale, spacing, and shadow tokens
+  - Create `src/types/index.ts` defining all shared TypeScript interfaces: `User`, `Parcel`, `TravelPlan`, `Task`, `Rating`, `Notification`, `VerificationStatus` enum, `ParcelStatus` enum, `Role` enum, `TransportMode` enum
+  - _Requirements: 17.1, 17.3_
+
+- [x] 3. Firebase setup
+  - [x] 3.1 Create `src/services/firebase.ts` initialising Firebase app with config from environment variables; export `auth`, `db` (Firestore), `storage`, and `messaging` instances
+    - Use `expo-constants` to read `FIREBASE_*` env vars from `app.config.ts`
+    - _Requirements: 2.2, 14.1_
+  - [x] 3.2 Define Firestore collection schema constants in `src/services/collections.ts`: `users`, `parcels`, `travelPlans`, `verifications`, `tasks`, `ratings`, `notifications`
+    - _Requirements: 7.10, 10.6_
+  - [x] 3.3 Write unit test verifying Firebase initialisation does not throw and exports are defined
+    - _Requirements: 2.2_
+
+- [x] 4. Navigation setup
+  - [x] 4.1 Create `src/navigation/RootNavigator.tsx` with a top-level stack: `AuthStack` when unauthenticated, `AppStack` when authenticated; read auth state from `authStore`
+    - _Requirements: 16.4_
+  - [x] 4.2 Create `src/navigation/AuthStack.tsx` containing screens: `Splash`, `PhoneAuth`, `OTP`, `RoleSelection`, `VerificationIntro`, `IDUpload`, `Selfie`, `LegalName`
+    - _Requirements: 1.3, 2.3, 3.4, 4.1_
+  - [x] 4.3 Create `src/navigation/AppStack.tsx` with a bottom tab navigator that renders role-specific tab sets based on `authStore.activeRole`; roles: Sender/Receiver tabs, Traveller tabs, Agent tabs
+    - _Requirements: 16.1, 16.2_
+  - [x] 4.4 Wire `RootNavigator` into `App.tsx` wrapped with `NavigationContainer` and a `SafeAreaProvider`
+    - _Requirements: 16.4_
+  - [x] 4.5 Write unit test for `RootNavigator` asserting `AuthStack` renders when unauthenticated and `AppStack` renders when authenticated
+    - _Requirements: 16.4_
+
+- [x] 5. Zustand stores
+  - [x] 5.1 Create `src/stores/authStore.ts` with state: `user`, `session`, `activeRole`, `verificationStatus`; actions: `setUser`, `setSession`, `setActiveRole`, `clearSession`
+    - _Requirements: 3.4, 5.3, 16.2_
+  - [x] 5.2 Create `src/stores/parcelStore.ts` with state: `parcels`, `activeParcel`, `loading`; actions: `setParcels`, `setActiveParcel`, `updateParcelStatus`
+    - _Requirements: 7.10, 8.7_
+  - [x] 5.3 Create `src/stores/agentStore.ts` with state: `tasks`, `isOnline`, `loading`; actions: `setTasks`, `setOnline`, `updateTaskStatus`
+    - _Requirements: 11.1, 11.3_
+  - [x] 5.4 Create `src/stores/notificationStore.ts` with state: `notifications`, `unreadCount`; actions: `addNotification`, `markRead`
+    - _Requirements: 14.1, 6.3_
+  - [x] 5.5 Write property test for store state transitions
+    - **Property 1: Store state is always a valid shape after any action sequence**
+    - **Validates: Requirements 5.1, 5.2, 5.3, 11.1**
+
+- [x] 6. Shared components
+  - [x] 6.1 Create `src/components/FoxLogo.tsx` — SVG geometric fox logo accepting `size` and `color` props
+    - _Requirements: 1.1, 17.2_
+  - [x] 6.2 Create `src/components/VerificationBadge.tsx` — displays coloured badge for each `VerificationStatus` value
+    - _Requirements: 5.3, 5.5, 6.1_
+  - [x] 6.3 Create `src/components/RoleSwitcher.tsx` — horizontal pill selector reading roles from `authStore`; calls `setActiveRole` on press
+    - _Requirements: 6.2, 16.2_
+  - [x] 6.4 Create `src/components/OTPInput.tsx` — four individual digit `TextInput` fields with auto-focus-next behaviour
+    - _Requirements: 2.3, 11.6_
+  - [x] 6.5 Create `src/components/StepIndicator.tsx` — horizontal step progress bar accepting `total` and `current` props
+    - _Requirements: 7.1_
+  - [x] 6.6 Create `src/components/StatusTimeline.tsx` — vertical ordered list of `ParcelStatus` steps; highlights current, dims pending
+    - _Requirements: 8.3, 8.4_
+  - [x] 6.7 Create `src/components/SkeletonCard.tsx` — animated shimmer placeholder card styled to dark theme
+    - _Requirements: 6.6, 9.2, 17.4_
+  - [x] 6.8 Create `src/components/EmptyState.tsx` — illustration + heading + body text; accepts `icon`, `title`, `message` props
+    - _Requirements: 6.7, 9.3, 17.5_
+  - [x] 6.9 Create `src/components/ConfirmModal.tsx` — modal with title, body, confirm and cancel buttons; used for destructive actions
+    - _Requirements: 13.5, 17.6_
+  - [x] 6.10 Create `src/components/ConnectivityBanner.tsx` — fixed top banner shown when `useConnectivity` hook reports offline
+    - _Requirements: 15.4_
+  - [x] 6.11 Write unit tests for `OTPInput` (auto-advance, backspace), `VerificationBadge` (all four statuses), `StepIndicator` (correct step highlighted), `StatusTimeline` (current step highlighted)
+    - _Requirements: 2.3, 5.1–5.4, 7.1, 8.3_
+
+- [ ] 7. Auth screens
+  - [x] 7.1 Create `src/screens/auth/SplashScreen.tsx` — fox logo, wordmark, tagline; shows "Continue" button only when session check is complete and no session found; auto-navigates to dashboard when valid session detected
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
+  - [x] 7.2 Create `src/screens/auth/PhoneAuthScreen.tsx` — country code selector + phone input; validates format before submit; shows loading indicator during OTP send; navigates to OTP screen on success
+    - _Requirements: 2.1, 2.8, 2.9_
+  - [x] 7.3 Create `src/screens/auth/OTPScreen.tsx` — four-digit OTP entry using `OTPInput`; inline error on wrong OTP; expiry message + resend control; loading state during verification
+    - _Requirements: 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
+  - [x] 7.4 Create `src/screens/auth/RoleSelectionScreen.tsx` — four role cards with multi-select; "Continue" enabled only when ≥1 selected; inline error when none selected; persists roles and navigates to verification intro
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
+  - [x] 7.5 Write unit tests for `SplashScreen` (session states), `PhoneAuthScreen` (validation error, loading), `OTPScreen` (wrong OTP error, resend), `RoleSelectionScreen` (no-selection error, multi-select)
+    - _Requirements: 1.4, 2.5, 2.6, 3.5_
+
+- [ ] 8. Identity verification flow
+  - [x] 8.1 Create `src/screens/verification/VerificationIntroScreen.tsx` — explains community safety purpose, not government KYC; "Continue" navigates to IDUpload
+    - _Requirements: 4.1, 4.9_
+  - [x] 8.2 Create `src/screens/verification/IDUploadScreen.tsx` — front and back ID image pickers using `expo-image-picker`; upload error handling with retry; retains other data on failure
+    - _Requirements: 4.2, 4.3, 4.8_
+  - [x] 8.3 Create `src/screens/verification/SelfieScreen.tsx` — selfie capture using `expo-camera`; upload error handling with retry
+    - _Requirements: 4.4, 4.8_
+  - [x] 8.4 Create `src/screens/verification/LegalNameScreen.tsx` — full legal name text input; "Submit" enabled when all four inputs are provided; calls `VerificationService.submit`; navigates to dashboard on success
+    - _Requirements: 4.5, 4.6, 4.7_
+  - [x] 8.5 Add verification gate logic to `AppStack`: when `verificationStatus` is NOT_VERIFIED or PENDING, redirect parcel/acceptance screens to a `VerificationGateScreen` explaining the status
+    - _Requirements: 5.1, 5.2, 5.4, 16.5_
+  - [x] 8.6 Write unit tests for `LegalNameScreen` (submit disabled until all fields filled, error on upload failure) and `VerificationGateScreen` (correct message per status)
+    - _Requirements: 4.6, 5.1, 5.2, 5.4_
+
+- [ ] 9. Service layer
+  - [x] 9.1 Create `src/services/AuthService.ts` — `sendOTP(phone)`, `verifyOTP(phone, code)`, `getSession()`, `signOut()`; wraps Firebase Auth phone sign-in
+    - _Requirements: 2.2, 2.4, 2.7_
+  - [x] 9.2 Create `src/services/VerificationService.ts` — `submit(userId, frontUrl, backUrl, selfieUrl, legalName)` writes Firestore verification doc with status PENDING; `getStatus(userId)` reads current status
+    - _Requirements: 4.7, 5.1–5.4_
+  - [x] 9.3 Create `src/services/ParcelService.ts` — `createParcel(data)`, `getParcel(id)`, `listParcels(userId, role)`, `updateStatus(id, status, meta)`, `subscribeToParcel(id, callback)` (real-time listener)
+    - _Requirements: 7.10, 8.7, 15.1, 15.2_
+  - [x] 9.4 Create `src/services/TravelService.ts` — `createTravelPlan(data)`, `listTravelPlans(userId)`, `getMatchingParcels(planId)`
+    - _Requirements: 10.6_
+  - [x] 9.5 Create `src/services/AgentService.ts` — `setOnlineStatus(agentId, online)`, `getAssignedTasks(agentId)`, `subscribeToTasks(agentId, callback)`, `completeTask(taskId, otp, photoUrl)`
+    - _Requirements: 11.1, 11.3, 11.8, 15.3_
+  - [x] 9.6 Create `src/services/NotificationService.ts` — `requestPermission()`, `getFCMToken()`, `saveFCMToken(userId, token)`, `subscribeToNotifications(userId, callback)`
+    - _Requirements: 14.1, 14.6_
+  - [x] 9.7 Create `src/services/RatingService.ts` — `submitRating(parcelId, travellerId, stars)` writes rating doc
+    - _Requirements: 12.8_
+  - [x] 9.8 Create `src/services/AccountService.ts` — `deleteAccount(userId)` deactivates user doc and signs out
+    - _Requirements: 13.6_
+  - [x] 9.9 Write unit tests for `AuthService` (OTP flow mocked), `ParcelService` (createParcel, updateStatus), `VerificationService` (submit sets PENDING)
+    - _Requirements: 2.2, 4.7, 7.10_
+  - [x] 9.10 Write property test for `ParcelService.updateStatus`
+    - **Property 2: Status transitions only move forward in the defined lifecycle (CREATED → AT_PICKUP_AGENT → WITH_TRAVELLER → AT_DROP_AGENT → DELIVERED)**
+    - **Validates: Requirements 8.3, 11.8, 12.5**
+  - [x] 9.11 Write property test for `RatingService.submitRating`
+    - **Property 3: Rating value is always an integer in [1, 5]**
+    - **Validates: Requirements 12.7**
+
+- [x] 10. Checkpoint — core infrastructure complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 11. Sender / Receiver dashboard
+  - [x] 11.1 Create `src/screens/sender/SenderDashboardScreen.tsx` — header with `VerificationBadge` and notification icon; `RoleSwitcher`; four action cards (Create Parcel, My Parcels, Incoming Parcels, Parcel History); skeleton placeholders while loading; empty states per card; "Create Parcel" locked when not VERIFIED
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
+  - [x] 11.2 Write unit tests for `SenderDashboardScreen` (locked card when PENDING, skeleton shown while loading, empty state shown when no parcels)
+    - _Requirements: 6.5, 6.6, 6.7_
+
+- [ ] 12. Create Parcel 5-step flow
+  - [x] 12.1 Create `src/screens/sender/CreateParcelScreen.tsx` as a container managing step state (1–5) and form data; renders `StepIndicator`; disables Submit when not VERIFIED
+    - _Requirements: 7.1, 7.8, 7.9_
+  - [x] 12.2 Implement Step 1 (Route) — origin city and destination city text inputs
+    - _Requirements: 7.2_
+  - [x] 12.3 Implement Step 2 (Parcel Details) — category selector, weight input, size input; restricted items notice displayed before proceeding
+    - _Requirements: 7.3, 7.4_
+  - [x] 12.4 Implement Step 3 (Pickup Method) — "Direct" / "Via Pickup Agent" radio selection
+    - _Requirements: 7.5_
+  - [x] 12.5 Implement Step 4 (Delivery Method) — "Direct" / "Via Drop Agent" radio selection
+    - _Requirements: 7.6_
+  - [x] 12.6 Implement Step 5 (Date & Price) — date picker, offered price input; Submit calls `ParcelService.createParcel`; on success navigates to Parcel Tracking; on failure shows error and retains data
+    - _Requirements: 7.7, 7.10, 7.11_
+  - [x] 12.7 Write unit tests for `CreateParcelScreen` (Submit disabled when not VERIFIED, error retained on failure, step navigation)
+    - _Requirements: 7.8, 7.9, 7.11_
+  - [x] 12.8 Write property test for Create Parcel form validation
+    - **Property 4: A parcel cannot be submitted unless all five steps have valid required fields**
+    - **Validates: Requirements 7.2, 7.3, 7.5, 7.6, 7.7, 7.8**
+
+- [ ] 13. Parcel tracking screen
+  - [x] 13.1 Create `src/screens/sender/ParcelTrackingScreen.tsx` — parcel summary card; assigned traveller name + rating and agent names (once assigned); `StatusTimeline` with current step highlighted; OTP display for authorised user; Chat button; subscribes to `ParcelService.subscribeToParcel` for real-time updates
+    - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
+  - [x] 13.2 Write unit tests for `ParcelTrackingScreen` (timeline highlights correct step, OTP visible to authorised user, real-time update reflected)
+    - _Requirements: 8.4, 8.5, 8.7_
+  - [x] 13.3 Write property test for `StatusTimeline`
+    - **Property 5: Completed steps are always rendered before the current step in the timeline**
+    - **Validates: Requirements 8.3, 8.4**
+
+- [ ] 14. Traveller dashboard and Add Travel Plan
+  - [x] 14.1 Create `src/screens/traveller/TravellerDashboardScreen.tsx` — four action cards (Add Travel Plan, Available Parcels, Active Deliveries, Earnings); skeleton placeholders; empty states
+    - _Requirements: 9.1, 9.2, 9.3_
+  - [x] 14.2 Create `src/screens/traveller/AddTravelPlanScreen.tsx` — origin/destination inputs, date/time picker, transport mode selector (Bus, Train, Flight, Car), capacity slider; Submit calls `TravelService.createTravelPlan`; navigates back to Traveller Dashboard on success; retains data on failure
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7_
+  - [x] 14.3 Write unit tests for `AddTravelPlanScreen` (Submit disabled until all fields filled, error retained on failure)
+    - _Requirements: 10.5, 10.7_
+  - [x] 14.4 Write property test for travel plan date validation
+    - **Property 6: Travel plan travel date must not be in the past at time of submission**
+    - **Validates: Requirements 10.2**
+
+- [ ] 15. Agent dashboard and task detail
+  - [x] 15.1 Create `src/screens/agent/AgentDashboardScreen.tsx` — Online/Offline toggle updating `agentStore.isOnline` and calling `AgentService.setOnlineStatus`; pulsing orange indicator when Online; four action cards (Assigned Tasks, Pending Handovers, Completed Tasks, Earnings); subscribes to `AgentService.subscribeToTasks` for real-time task push
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5_
+  - [x] 15.2 Create `src/screens/agent/TaskDetailScreen.tsx` — parcel info; `OTPInput` for OTP entry; photo upload control using `expo-image-picker`; "Mark Handed Over" enabled only when OTP correct and photo uploaded; calls `AgentService.completeTask`; updates `ParcelStatus` to next state; inline OTP error on wrong entry
+    - _Requirements: 11.6, 11.7, 11.8, 11.9_
+  - [x] 15.3 Write unit tests for `AgentDashboardScreen` (task appears in real time, online indicator shown) and `TaskDetailScreen` (button disabled until OTP + photo, inline error on wrong OTP)
+    - _Requirements: 11.3, 11.7, 11.9_
+  - [x] 15.4 Write property test for agent task OTP validation
+    - **Property 7: "Mark Handed Over" is only enabled when OTP matches and a photo URI is present**
+    - **Validates: Requirements 11.7**
+
+- [ ] 16. Receiver confirmation flow
+  - [x] 16.1 Create `src/screens/receiver/IncomingParcelScreen.tsx` — parcel details card shown when push notification received for AT_DROP_AGENT status
+    - _Requirements: 12.1, 12.2_
+  - [x] 16.2 Create `src/screens/receiver/DeliveryConfirmationScreen.tsx` — parcel summary, assigned agents, current status; `OTPInput` for receiver OTP; calls `ParcelService.updateStatus` to DELIVERED on correct OTP; inline error on wrong OTP; navigates to success screen
+    - _Requirements: 12.3, 12.4, 12.5, 12.6_
+  - [x] 16.3 Create `src/screens/receiver/DeliverySuccessScreen.tsx` — success illustration; star rating control (1–5); Submit calls `RatingService.submitRating`
+    - _Requirements: 12.7, 12.8_
+  - [x] 16.4 Write unit tests for `DeliveryConfirmationScreen` (wrong OTP error, status updated to DELIVERED on correct OTP) and `DeliverySuccessScreen` (rating submit calls service)
+    - _Requirements: 12.5, 12.6, 12.8_
+  - [x] 16.5 Write property test for receiver OTP confirmation
+    - **Property 8: Parcel status transitions to DELIVERED only when the correct OTP is provided**
+    - **Validates: Requirements 12.5**
+
+- [ ] 17. Profile and Settings screen
+  - [x] 17.1 Create `src/screens/profile/ProfileScreen.tsx` — user name, phone, `VerificationBadge`; role management section (add/remove roles); links to Privacy Policy and Terms; Contact Support option; Delete Account option with `ConfirmModal`; on confirm calls `AccountService.deleteAccount` and navigates to Auth screen; on cancel dismisses modal
+    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7_
+  - [x] 17.2 Write unit tests for `ProfileScreen` (modal shown on delete tap, cancel dismisses without action, confirm triggers deleteAccount)
+    - _Requirements: 13.5, 13.6, 13.7_
+
+- [x] 18. Checkpoint — all screens complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 19. Push notifications integration
+  - [x] 19.1 In `App.tsx`, call `NotificationService.requestPermission()` after authentication; save FCM token via `NotificationService.saveFCMToken`
+    - _Requirements: 14.1_
+  - [x] 19.2 Add foreground notification handler in `App.tsx` using `expo-notifications` `addNotificationReceivedListener`; dispatch to `notificationStore`
+    - _Requirements: 14.2, 14.3, 14.4, 14.5_
+  - [x] 19.3 Add deep-link notification tap handler using `addNotificationResponseReceivedListener`; parse notification data and navigate to the relevant screen (parcel tracking, task detail, incoming parcel, etc.)
+    - _Requirements: 14.6_
+  - [x] 19.4 Write unit tests for notification tap handler (correct screen navigated per notification type)
+    - _Requirements: 14.6_
+
+- [x] 20. Real-time hooks
+  - [x] 20.1 Create `src/hooks/useParcelListener.ts` — subscribes to `ParcelService.subscribeToParcel` on mount; updates `parcelStore.activeParcel`; unsubscribes on unmount
+    - _Requirements: 15.1, 15.2_
+  - [x] 20.2 Create `src/hooks/useAgentTaskListener.ts` — subscribes to `AgentService.subscribeToTasks` when agent is Online; pushes new tasks to `agentStore`; unsubscribes on unmount or when going Offline
+    - _Requirements: 15.3_
+  - [x] 20.3 Create `src/hooks/useConnectivity.ts` — uses `@react-native-community/netinfo` to detect connectivity; exposes `isConnected` boolean; triggers `ConnectivityBanner` display
+    - _Requirements: 15.4, 15.5_
+  - [x] 20.4 Wire `useParcelListener` into `ParcelTrackingScreen`, `useAgentTaskListener` into `AgentDashboardScreen`, and `ConnectivityBanner` into `RootNavigator` (always rendered)
+    - _Requirements: 15.1, 15.3, 15.4_
+  - [x] 20.5 Write unit tests for `useConnectivity` (banner shown when offline, hidden when online) and `useParcelListener` (store updated on Firestore snapshot)
+    - _Requirements: 15.4, 15.5_
+  - [x] 20.6 Write property test for real-time parcel listener
+    - **Property 9: Any Firestore snapshot emitted by the parcel listener always results in `parcelStore.activeParcel` reflecting the latest snapshot data**
+    - **Validates: Requirements 15.1, 15.2**
+
+- [x] 21. Cloud Functions
+  - [x] 21.1 Create `functions/src/otp.ts` — `generateOTP` callable function: generates a 4-digit OTP, stores it in Firestore with a 5-minute TTL, and triggers FCM SMS dispatch
+    - _Requirements: 2.2, 2.6_
+  - [x] 21.2 Create `functions/src/statusTransitions.ts` — `onParcelStatusUpdate` Firestore trigger: validates that the new status is the next valid state in the lifecycle; rejects invalid transitions
+    - _Requirements: 11.8, 12.5_
+  - [x] 21.3 Create `functions/src/agentAssignment.ts` — `assignAgent` callable function: queries online agents, ranks by location proximity, assigns the nearest available agent to the parcel task, and writes the task doc
+    - _Requirements: 11.10_
+  - [x] 21.4 Create `functions/src/fcmDispatch.ts` — `sendNotification` helper: reads recipient FCM token from Firestore and sends targeted FCM message with notification payload and deep-link data
+    - _Requirements: 14.2, 14.3, 14.4, 14.5_
+  - [x] 21.5 Wire FCM dispatch calls into `statusTransitions.ts` (notify Sender on traveller acceptance, notify Receiver on AT_DROP_AGENT) and `agentAssignment.ts` (notify agent on task assignment)
+    - _Requirements: 14.2, 14.3, 14.4_
+  - [x] 21.6 Write unit tests for Cloud Functions using Firebase emulator: OTP TTL expiry, invalid status transition rejection, agent assignment selects nearest online agent
+    - _Requirements: 2.6, 11.8, 11.10_
+  - [x] 21.7 Write property test for OTP generation
+    - **Property 10: Generated OTP is always exactly 4 digits (1000–9999)**
+    - **Validates: Requirements 2.2**
+  - [x] 21.8 Write property test for status transition guard
+    - **Property 11: Status transition function rejects any transition that skips a lifecycle step**
+    - **Validates: Requirements 11.8, 12.5**
+  - [x] 21.9 Write property test for agent assignment
+    - **Property 12: Agent assignment always selects the agent with the minimum distance among all online agents**
+    - **Validates: Requirements 11.10**
+
+- [x] 22. Checkpoint — Cloud Functions and real-time complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 23. Property-based tests (fast-check — all 36 properties)
+  - [x] 23.1 Write property test: Phone number validation accepts all valid E.164 numbers and rejects all invalid formats
+    - **Property 13: Valid E.164 phone numbers always pass validation; invalid strings always fail**
+    - **Validates: Requirements 2.9**
+  - [x] 23.2 Write property test: OTP expiry — any OTP verified after its TTL is always rejected
+    - **Property 14: OTP verification after TTL always returns an expiry error**
+    - **Validates: Requirements 2.6**
+  - [x] 23.3 Write property test: Role selection — persisted roles always equal the set of selected role cards
+    - **Property 15: Persisted roles are exactly the roles the user selected, no more, no less**
+    - **Validates: Requirements 3.4**
+  - [x] 23.4 Write property test: Verification submission — submit is only enabled when all four inputs are non-empty
+    - **Property 16: Submit button enabled state is true iff frontUrl, backUrl, selfieUrl, and legalName are all non-empty strings**
+    - **Validates: Requirements 4.6**
+  - [x] 23.5 Write property test: Verification status enforcement — parcel controls are disabled for any status other than VERIFIED
+    - **Property 17: For any VerificationStatus ≠ VERIFIED, all parcel creation controls are in a disabled state**
+    - **Validates: Requirements 5.1, 5.2**
+  - [x] 23.6 Write property test: Create Parcel — offered price is always a positive number
+    - **Property 18: Any submitted parcel always has offeredPrice > 0**
+    - **Validates: Requirements 7.7**
+  - [x] 23.7 Write property test: Create Parcel — origin and destination cities are always non-empty and distinct
+    - **Property 19: origin ≠ destination and both are non-empty strings for any valid parcel**
+    - **Validates: Requirements 7.2**
+  - [x] 23.8 Write property test: Parcel status timeline ordering — completed steps always precede current step
+    - **Property 20: In any rendered timeline, the index of the current step is always greater than the index of all completed steps**
+    - **Validates: Requirements 8.3, 8.4**
+  - [x] 23.9 Write property test: OTP display — OTP is only visible to the authorised user (Sender or Receiver of that parcel)
+    - **Property 21: OTP field is rendered only when the authenticated userId matches parcel.senderId or parcel.receiverId**
+    - **Validates: Requirements 8.5**
+  - [x] 23.10 Write property test: Travel plan capacity — capacity value is always in [1, 100]
+    - **Property 22: Any submitted travel plan has capacity in the range [1, 100]**
+    - **Validates: Requirements 10.4**
+  - [x] 23.11 Write property test: Transport mode — selected mode is always one of the four valid enum values
+    - **Property 23: transportMode ∈ {Bus, Train, Flight, Car} for any submitted travel plan**
+    - **Validates: Requirements 10.3**
+  - [x] 23.12 Write property test: Agent online toggle — `isOnline` in store always reflects the last call to `setOnlineStatus`
+    - **Property 24: After any sequence of setOnlineStatus calls, agentStore.isOnline equals the argument of the last call**
+    - **Validates: Requirements 11.1**
+  - [x] 23.13 Write property test: Task assignment — a task is only assigned to an agent whose `isOnline` is true
+    - **Property 25: No task document has an assignedAgentId whose corresponding agent document has isOnline = false**
+    - **Validates: Requirements 11.10**
+  - [x] 23.14 Write property test: Handover photo — `completeTask` always requires a non-null photoUrl
+    - **Property 26: completeTask rejects any call where photoUrl is null or empty**
+    - **Validates: Requirements 11.7**
+  - [x] 23.15 Write property test: Receiver OTP — DELIVERED status is only set when OTP matches
+    - **Property 27: updateStatus to DELIVERED is rejected when the provided OTP does not match the stored OTP**
+    - **Validates: Requirements 12.5, 12.6**
+  - [x] 23.16 Write property test: Rating range — submitted rating is always an integer in [1, 5]
+    - **Property 28: submitRating rejects any stars value outside [1, 5] or non-integer**
+    - **Validates: Requirements 12.7**
+  - [x] 23.17 Write property test: Account deletion — after deleteAccount, getSession always returns null
+    - **Property 29: After deleteAccount completes, AuthService.getSession() returns null**
+    - **Validates: Requirements 13.6**
+  - [x] 23.18 Write property test: FCM token persistence — saveFCMToken always writes the exact token string to Firestore
+    - **Property 30: The token stored in Firestore after saveFCMToken(userId, token) equals the input token**
+    - **Validates: Requirements 14.1**
+  - [x] 23.19 Write property test: Deep-link routing — every notification type maps to exactly one target screen
+    - **Property 31: For any valid notification payload type, the deep-link handler navigates to a non-null, deterministic screen name**
+    - **Validates: Requirements 14.6**
+  - [x] 23.20 Write property test: Real-time update latency — parcel store is updated within one event loop tick of a Firestore snapshot
+    - **Property 32: After a mocked Firestore snapshot fires, parcelStore.activeParcel reflects the new data before the next render cycle**
+    - **Validates: Requirements 15.2**
+  - [x] 23.21 Write property test: Connectivity banner — banner is shown iff `isConnected` is false
+    - **Property 33: ConnectivityBanner is rendered when and only when useConnectivity returns isConnected = false**
+    - **Validates: Requirements 15.4**
+  - [x] 23.22 Write property test: Role switcher — active role after switch always equals the selected role
+    - **Property 34: After RoleSwitcher selects role R, authStore.activeRole === R**
+    - **Validates: Requirements 16.2**
+  - [x] 23.23 Write property test: Tab navigator — tabs rendered always correspond to the active role's tab set
+    - **Property 35: For any activeRole value, the bottom tab navigator renders exactly the tabs defined for that role**
+    - **Validates: Requirements 16.1, 16.2**
+  - [x] 23.24 Write property test: Theme colour consistency — all screen background colours equal #0D0D0D and all primary accent colours equal #FF6B00
+    - **Property 36: For any component using theme tokens, theme.background === '#0D0D0D' and theme.primary === '#FF6B00'**
+    - **Validates: Requirements 17.1**
+
+- [x] 24. Final checkpoint — all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+## Notes
+
+- Tasks marked with `*` are optional and can be skipped for a faster MVP
+- Each task references specific requirements for traceability
+- Checkpoints at tasks 10, 18, 22, and 24 ensure incremental validation
+- Property tests use `fast-check` and validate universal correctness properties (Properties 1–36)
+- Unit tests use `Jest` + `@testing-library/react-native` for component and screen assertions
+- Cloud Functions use the Firebase emulator suite for local testing

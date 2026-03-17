@@ -1,0 +1,84 @@
+{
+  "expo": {
+    "name": "Foxigo",
+    "slug": "foxigo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D0D0D"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.foxigo.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Foxigo needs camera access to capture your selfie and parcel photos.",
+        "NSPhotoLibraryUsageDescription": "Foxigo needs photo library access to upload ID documents and parcel photos.",
+        "NSLocationWhenInUseUsageDescription": "Foxigo uses your location to find nearby agents for parcel handovers.",
+        "NSLocationAlwaysUsageDescription": "Foxigo uses your location to assign nearby agents when the app is in the background."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0D0D0D"
+      },
+      "package": "com.foxigo.app",
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Foxigo needs camera access to capture your selfie and parcel photos."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Foxigo needs photo library access to upload ID documents and parcel photos.",
+          "cameraPermission": "Foxigo needs camera access to capture photos."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#FF6B00",
+          "sounds": []
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Foxigo uses your location to find nearby agents for parcel handovers.",
+          "locationAlwaysPermission": "Foxigo uses your location to assign nearby agents when the app is in the background.",
+          "locationWhenInUsePermission": "Foxigo uses your location to find nearby agents for parcel handovers."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "foxigo-app"
+      }
+    }
+  }
+}
